@@ -112,6 +112,11 @@ const POLLS = [
   { id: "accompagnement", title: "🥔 Accompagnement", options: ["Gratin dauphinois", "Écrasé de pommes de terre"] },
 ];
 
+// Invités (onglet « Liste d'invités » du Sheets Nouvel An 2027) : prénoms seulement
+const GUESTS = ["Kévin", "Hélène", "Thomas", "Alexis", "Benjamin", "Élise", "Sébastien",
+  "Alexandre", "Solène", "Nicolas", "Maëlys", "Rémy", "Bellen", "Siriane"];
+const nkey = (s) => key(s).normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+
 let me = "";
 let votes = [];
 let busy = false;
@@ -213,15 +218,17 @@ function renderParticipation() {
   const box = $("participation");
   box.textContent = "";
   const people = new Map();
+  for (const g of GUESTS) people.set(nkey(g), { name: g, done: new Set() });
   for (const v of votes) {
     if (!POLLS.some(p => p.id === v.sondage)) continue;
-    const k = v.prenom_cle || key(v.prenom);
+    const k = nkey(v.prenom_cle || v.prenom);
     if (!people.has(k)) people.set(k, { name: v.prenom, done: new Set() });
     const pe = people.get(k);
     pe.name = v.prenom;
     pe.done.add(v.sondage);
   }
   box.hidden = people.size === 0;
+  const notYet = [...people.values()].filter(pe => pe.done.size === 0).length;
   if (!people.size) return;
   const n = POLLS.length;
   const list = [...people.entries()].sort((a, b) =>
@@ -230,8 +237,9 @@ function renderParticipation() {
 
   const h = document.createElement("h2"); h.textContent = "👥 Participation"; box.appendChild(h);
   const sum = document.createElement("p"); sum.className = "part-sum";
-  sum.textContent = `${people.size} participant${people.size > 1 ? "s" : ""} · ` +
-    `${complete} ${complete > 1 ? "ont" : "a"} répondu aux ${n} sondages`;
+  sum.textContent = `${people.size} personne${people.size > 1 ? "s" : ""} · ` +
+    `${complete} ${complete > 1 ? "ont" : "a"} répondu aux ${n} sondages` +
+    (notYet ? ` · ${notYet} pas encore voté` : "");
   box.appendChild(sum);
 
   for (const [k, pe] of list) {
@@ -239,11 +247,15 @@ function renderParticipation() {
     row.className = "part" + (pe.done.size === n ? " done" : "");
     const left = document.createElement("span");
     const nm = document.createElement("span");
-    nm.className = "pn" + (me && k === key(me) ? " me" : "");
+    nm.className = "pn" + (me && k === nkey(me) ? " me" : "");
     nm.textContent = pe.name;
     left.appendChild(nm);
     const missing = POLLS.filter(p => !pe.done.has(p.id));
-    if (missing.length) {
+    if (!pe.done.size) {
+      const m = document.createElement("span"); m.className = "miss";
+      m.textContent = "Pas encore voté";
+      left.appendChild(m);
+    } else if (missing.length) {
       const m = document.createElement("span"); m.className = "miss";
       m.textContent = "Manque : " + missing.map(p => p.title.replace(/^\S+\s/, "")).join(", ");
       left.appendChild(m);
