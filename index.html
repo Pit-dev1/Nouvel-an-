@@ -55,6 +55,15 @@
   .deadline { margin-top: 10px !important; display: inline-block; background: var(--card2); color: var(--gold2) !important;
               padding: 6px 12px; border-radius: 999px; font-size: 14px; font-weight: 600; }
   .deadline.closed { background: rgba(255,107,154,.18); color: var(--accent) !important; }
+  .part-sum { color: var(--muted); font-size: 14px; margin: 0 0 12px; }
+  .part { display: flex; justify-content: space-between; align-items: baseline; gap: 10px;
+          padding: 9px 0; border-top: 1px solid var(--card2); }
+  .part:first-of-type { border-top: none; }
+  .part .pn { font-weight: 600; }
+  .part .pn.me { color: var(--gold2); }
+  .part .pc { font-weight: 700; white-space: nowrap; color: var(--accent); }
+  .part.done .pc { color: var(--ok); }
+  .part .miss { display: block; font-size: 13px; color: var(--muted); font-weight: 400; margin-top: 2px; }
 </style>
 </head>
 <body>
@@ -82,6 +91,7 @@
   </section>
 
   <div id="polls"></div>
+  <section class="card" id="participation" hidden></section>
   <div class="status" id="status"></div>
 </main>
 
@@ -101,6 +111,14 @@ const POLLS = [
   { id: "trou_normand", title: "🍏 Trou normand",   options: ["Oui", "Non"] },
   { id: "accompagnement", title: "🥔 Accompagnement", options: ["Gratin dauphinois", "Écrasé de pommes de terre"] },
 ];
+
+// Invités (onglet « Liste d'invités » du Sheets Nouvel An 2027) : prénoms seulement
+const GUESTS = ["Kévin", "Hélène", "Thomas", "Alexis", "Benjamin", "Élise", "Sébastien",
+  "Alexandre", "Solène", "Nicolas", "Maëlys", "Rémy", "Bellen", "Siriane"];
+// Surnoms utilisés pour voter → prénom de la liste d'invités
+const ALIASES = { "pit'": "Kévin", "pit": "Kévin" };
+const rawKey = (s) => key(s).normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[’`´]/g, "'");
+const nkey = (s) => { const k = rawKey(s); return ALIASES[k] ? rawKey(ALIASES[k]) : k; };
 
 let me = "";
 let votes = [];
@@ -195,6 +213,61 @@ function render() {
       card.appendChild(b);
     }
     wrap.appendChild(card);
+  }
+  renderParticipation();
+}
+
+function renderParticipation() {
+  const box = $("participation");
+  box.textContent = "";
+  const people = new Map();
+  for (const g of GUESTS) people.set(nkey(g), { name: g, done: new Set() });
+  for (const v of votes) {
+    if (!POLLS.some(p => p.id === v.sondage)) continue;
+    const k = nkey(v.prenom_cle || v.prenom);
+    if (!people.has(k)) people.set(k, { name: v.prenom, done: new Set() });
+    const pe = people.get(k);
+    if (!GUESTS.some(g => nkey(g) === k)) pe.name = v.prenom;
+    else if (rawKey(v.prenom) !== k && !pe.name.includes("(")) pe.name += ` (${v.prenom})`;
+    pe.done.add(v.sondage);
+  }
+  box.hidden = people.size === 0;
+  const notYet = [...people.values()].filter(pe => pe.done.size === 0).length;
+  if (!people.size) return;
+  const n = POLLS.length;
+  const list = [...people.entries()].sort((a, b) =>
+    (a[1].done.size - b[1].done.size) || a[1].name.localeCompare(b[1].name, "fr"));
+  const complete = list.filter(([, pe]) => pe.done.size === n).length;
+
+  const h = document.createElement("h2"); h.textContent = "👥 Participation"; box.appendChild(h);
+  const sum = document.createElement("p"); sum.className = "part-sum";
+  sum.textContent = `${people.size} personne${people.size > 1 ? "s" : ""} · ` +
+    `${complete} ${complete > 1 ? "ont" : "a"} répondu aux ${n} sondages` +
+    (notYet ? ` · ${notYet} pas encore voté` : "");
+  box.appendChild(sum);
+
+  for (const [k, pe] of list) {
+    const row = document.createElement("div");
+    row.className = "part" + (pe.done.size === n ? " done" : "");
+    const left = document.createElement("span");
+    const nm = document.createElement("span");
+    nm.className = "pn" + (me && k === nkey(me) ? " me" : "");
+    nm.textContent = pe.name;
+    left.appendChild(nm);
+    const missing = POLLS.filter(p => !pe.done.has(p.id));
+    if (!pe.done.size) {
+      const m = document.createElement("span"); m.className = "miss";
+      m.textContent = "Pas encore voté";
+      left.appendChild(m);
+    } else if (missing.length) {
+      const m = document.createElement("span"); m.className = "miss";
+      m.textContent = "Manque : " + missing.map(p => p.title.replace(/^\S+\s/, "")).join(", ");
+      left.appendChild(m);
+    }
+    const c = document.createElement("span"); c.className = "pc";
+    c.textContent = (pe.done.size === n ? "✓ " : "") + pe.done.size + "/" + n;
+    row.append(left, c);
+    box.appendChild(row);
   }
 }
 
