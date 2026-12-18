@@ -115,7 +115,10 @@ const POLLS = [
 // Invités (onglet « Liste d'invités » du Sheets Nouvel An 2027) : prénoms seulement
 const GUESTS = ["Kévin", "Hélène", "Thomas", "Alexis", "Benjamin", "Élise", "Sébastien",
   "Alexandre", "Solène", "Nicolas", "Maëlys", "Rémy", "Bellen", "Siriane"];
-const nkey = (s) => key(s).normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+// Surnoms utilisés pour voter → prénom de la liste d'invités
+const ALIASES = { "pit'": "Kévin", "pit": "Kévin" };
+const rawKey = (s) => key(s).normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[’`´]/g, "'");
+const nkey = (s) => { const k = rawKey(s); return ALIASES[k] ? rawKey(ALIASES[k]) : k; };
 
 let me = "";
 let votes = [];
@@ -224,7 +227,8 @@ function renderParticipation() {
     const k = nkey(v.prenom_cle || v.prenom);
     if (!people.has(k)) people.set(k, { name: v.prenom, done: new Set() });
     const pe = people.get(k);
-    pe.name = v.prenom;
+    if (!GUESTS.some(g => nkey(g) === k)) pe.name = v.prenom;
+    else if (rawKey(v.prenom) !== k && !pe.name.includes("(")) pe.name += ` (${v.prenom})`;
     pe.done.add(v.sondage);
   }
   box.hidden = people.size === 0;
