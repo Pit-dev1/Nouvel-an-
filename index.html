@@ -117,7 +117,7 @@ const GUESTS = ["Kévin", "Hélène", "Thomas", "Alexis", "Benjamin", "Élise", 
   "Alexandre", "Solène", "Nicolas", "Maëlys", "Rémy", "Bellen", "Siriane"];
 // Surnoms utilisés pour voter → prénom de la liste d'invités
 const ALIASES = { "pit'": "Kévin", "pit": "Kévin", "mae": "Maëlys", "beben": "Benjamin",
-  "seb": "Sébastien", "nico": "Nicolas", "mido": "Alexandre", "alex": "Alexis", "tom": "Thomas" };
+  "seb": "Sébastien", "nico": "Nicolas", "mido": "Alexandre", "alex": "Alexis", "tom": "Thomas", "belen": "Bellen" };
 const rawKey = (s) => key(s).normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[’`´]/g, "'");
 const nkey = (s) => { const k = rawKey(s); return ALIASES[k] ? rawKey(ALIASES[k]) : k; };
 
