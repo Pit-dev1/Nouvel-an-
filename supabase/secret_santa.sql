@@ -20,25 +20,46 @@ insert into secret_santa.participants (prenom) values
   ('Kévin'), ('Hélène'), ('Thomas'), ('Alexis'), ('Benjamin'), ('Élise'), ('Sébastien'),
   ('Alexandre'), ('Solène'), ('Nicolas'), ('Maëlys'), ('Rémy'), ('Bellen'), ('Siriane');
 
+-- Paires qui ne doivent pas s'offrir de cadeau, dans un sens comme dans l'autre.
+-- À remplir directement dans la base : ce dépôt est public.
+create table secret_santa.exclusions (
+  a text not null references secret_santa.participants (prenom),
+  b text not null references secret_santa.participants (prenom),
+  primary key (a, b),
+  check (a <> b)
+);
+alter table secret_santa.exclusions enable row level security;
+
 -- Tirage : on mélange tout le monde et chacun offre au suivant (le dernier au premier).
+-- On recommence tant qu'une paire exclue se suit.
 -- Ne renvoie rien, pour que personne ne voie le résultat en le lançant.
 -- À lancer une seule fois : select secret_santa.tirer();
 create function secret_santa.tirer() returns void
 language plpgsql set search_path = '' as $$
+declare
+  noms text[];
+  n int;
 begin
   lock table secret_santa.participants in exclusive mode;
   if exists (select 1 from secret_santa.participants where offre_a is not null) then
     raise exception 'Le tirage a déjà été fait';
   end if;
-  with ordre as (
-    select prenom, row_number() over (order by gen_random_uuid()) as n, count(*) over () as total
-    from secret_santa.participants
-  )
-  update secret_santa.participants p
-  set offre_a = suivant.prenom
-  from ordre o
-  join ordre suivant on suivant.n = o.n % o.total + 1
-  where p.prenom = o.prenom;
+  for essai in 1..1000 loop
+    select array_agg(prenom order by gen_random_uuid()), count(*) into noms, n
+    from secret_santa.participants;
+    if not exists (
+      select 1 from generate_series(1, n) i
+      join secret_santa.exclusions e
+        on (e.a, e.b) in ((noms[i], noms[i % n + 1]), (noms[i % n + 1], noms[i]))
+    ) then
+      update secret_santa.participants p
+      set offre_a = noms[i % n + 1]
+      from generate_series(1, n) i
+      where p.prenom = noms[i];
+      return;
+    end if;
+  end loop;
+  raise exception 'Aucun tirage ne respecte les exclusions';
 end $$;
 revoke all on function secret_santa.tirer() from public;
 
