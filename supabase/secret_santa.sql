@@ -7,7 +7,7 @@ revoke all on schema secret_santa from public;
 
 create table secret_santa.participants (
   prenom       text primary key,
-  offre_a      text unique references secret_santa.participants (prenom),
+  offre_a      text unique references secret_santa.participants (prenom) on update cascade,
   code_hash    text,
   personnel    boolean not null default false,  -- faux tant que le code reçu n'a pas été remplacé
   essais       int not null default 0,
@@ -17,14 +17,14 @@ create table secret_santa.participants (
 alter table secret_santa.participants enable row level security;
 
 insert into secret_santa.participants (prenom) values
-  ('Kévin'), ('Hélène'), ('Thomas'), ('Alexis'), ('Benjamin'), ('Élise'), ('Sébastien'),
-  ('Alexandre'), ('Solène'), ('Nicolas'), ('Maëlys'), ('Rémy'), ('Bellen'), ('Siriane');
+  ('Pit'''), ('Hélène'), ('Thomas'), ('Alexis'), ('Beben'), ('Élise'), ('Seb'),
+  ('Mido'), ('Solène'), ('Nicolas'), ('Maë'), ('Rémy'), ('Belén'), ('Siriane');
 
 -- Paires qui ne doivent pas s'offrir de cadeau, dans un sens comme dans l'autre.
 -- À remplir directement dans la base : ce dépôt est public.
 create table secret_santa.exclusions (
-  a text not null references secret_santa.participants (prenom),
-  b text not null references secret_santa.participants (prenom),
+  a text not null references secret_santa.participants (prenom) on update cascade,
+  b text not null references secret_santa.participants (prenom) on update cascade,
   primary key (a, b),
   check (a <> b)
 );
